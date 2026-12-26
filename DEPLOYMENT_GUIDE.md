@@ -116,3 +116,19 @@
 | Frontend BFF `403 INVALID_INTERNAL_SECRET` | Frontend ve backend `API_INTERNAL_SECRET` uyumsuz | Her iki Vercel projesinde birebir aynı 32+ baytlık gizli değeri tanımlayıp redeploy edin. |
 | Backend `401` (`Desteklenmeyen JWT algoritması`) | `APP_STORAGE_MODE=supabase` iken lokal HS256 token gönderilmesi | Frontend projesinde `NEXT_PUBLIC_SUPABASE_URL` ve `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` tanımlı olmalı; tarayıcı çerezlerini temizleyip Supabase ile giriş yapın. |
 | PDF indirme `404` | `financial-reports` private bucket veya Storage RLS politikası eksik | Supabase Storage'da `financial-reports` bucket'ını ve kullanıcı klasör RLS politikalarını oluşturun. |
+
+
+---
+
+## Canlı Production Dağıtım Kaydı (Doğrulandı — 26 Aralık 2026)
+
+| Bileşen | Vercel Projesi | Canlı Production URL | Bölge | Durum |
+|---|---|---|---|---|
+| **Web Frontend (Next.js 16.5.3)** | `ai-finance-agent-web` | https://ai-finance-agent-web-eight.vercel.app | `fra1` (Frankfurt) | **READY & Doğrulandı** |
+| **Backend API (FastAPI Python 3.13)** | `ai-finance-agent-api` | https://ai-finance-agent-api-eta.vercel.app | `fra1` (Frankfurt) | **READY & Doğrulandı** |
+| **GitHub Repository** | `alkancigdem934-design/PROJE-7-FINAL-PROJESI-2-KISISEL-FINANS-ANALISTI` | `main` branch | — | **Bağlı & Otomatik Deploy** |
+
+### Canlı Supabase Kalıcı Depolamaya Geçiş (2 Dakika — Ücretsiz Katman)
+1. Ücretsiz Supabase (`eu-central-1`) projenizde SQL Editor'den sırasıyla `supabase/migrations/20261226000001_initial_schema.sql`, `20261226000002_integration_tables_and_storage.sql` ve `supabase/seed.sql` dosyalarını çalıştırın.
+2. Supabase Auth → URL Configuration: Site URL = `https://ai-finance-agent-web-eight.vercel.app`, Redirect URL = `https://ai-finance-agent-web-eight.vercel.app/auth/callback`.
+3. Vercel Dashboard'da hem `ai-finance-agent-web` hem `ai-finance-agent-api` projelerine `NEXT_PUBLIC_SUPABASE_URL` ve `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` ekleyin; `ai-finance-agent-api` üzerinde `APP_STORAGE_MODE=supabase` yapıp yeniden dağıtın.

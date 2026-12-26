@@ -1,6 +1,9 @@
 # AI Finance Agent — Çok Ajanlı Yapay Zekâ Destekli Kişisel Finans Platformu
 
 > **%100 Ücretsiz Eğitim Projesi · Full-Stack Multi-Agent AI Platform**  
+> **Canlı Production Web URL:** https://ai-finance-agent-web-eight.vercel.app  
+> **Canlı Production API URL:** https://ai-finance-agent-api-eta.vercel.app/api/v1/health  
+> **GitHub Repository:** https://github.com/alkancigdem934-design/PROJE-7-FINAL-PROJESI-2-KISISEL-FINANS-ANALISTI  
 > **Teknoloji Yığını:** Next.js 16.5 (App Router) · React 19 · TypeScript Strict · Tailwind CSS v4 · Recharts · Python 3.13 · FastAPI · LangGraph · Pydantic v2 · Supabase PostgreSQL/RLS · SQLite Lokal Mod · `fpdf2` Türkçe PDF
 
 ---
@@ -97,13 +100,13 @@ pnpm run build
 ---
 
 ## 5. Proje Dokümanları
+- [PROJECT_ARCHITECTURE.md](./PROJECT_ARCHITECTURE.md) — GitHub + Vercel + Supabase + 8-Ajan Sistem Mimarisi
+- [DEPLOYMENT_GUIDE.md](./DEPLOYMENT_GUIDE.md) — Vercel Hobby + GitHub + Supabase Free Dağıtım Rehberi
+- [SUPABASE_SETUP.md](./SUPABASE_SETUP.md) — Supabase Kurulum, Migration, Auth & Storage Rehberi
+- [DATABASE_SCHEMA.md](./DATABASE_SCHEMA.md) — 20 Tabloluk PostgreSQL ER Diyagramı ve RLS Matrisi
+- [SECURITY_AUDIT.md](./SECURITY_AUDIT.md) — Güvenlik, RLS/IDOR ve KVKK Denetim Raporu
+- [AGENT_WORK_LOG.md](./AGENT_WORK_LOG.md) — Çoklu Ajan (Orchestrator + Agent 1–3) Çalışma Kaydı
 - [PROJECT_PLAN.md](./PROJECT_PLAN.md) — Ana teknik şartname
-- [ARCHITECTURE.md](./ARCHITECTURE.md) — Sistem ve veri mimarisi
-- [AGENTS.md](./AGENTS.md) — Çoklu uzman ajan ekibi ve dosya sahipliği
-- [DECISIONS.md](./DECISIONS.md) — Mimari Karar Kayıtları (ADR-001 – ADR-013)
-- [MODEL_MATRIX.md](./MODEL_MATRIX.md) — Geliştirme & runtime model eşleştirme matrisi
-- [API_STRATEGY.md](./API_STRATEGY.md) — LLM sağlayıcı, fiyat, SDK ve deprecation stratejisi
-- [docs/SECURITY.md](./docs/SECURITY.md) — Güvenlik, gizlilik ve KVKK teknik dokümantasyonu
 - [packages/shared-contracts/openapi.json](./packages/shared-contracts/openapi.json) — 30 uç noktalı OpenAPI v3 sözleşmesi
 
 ---
