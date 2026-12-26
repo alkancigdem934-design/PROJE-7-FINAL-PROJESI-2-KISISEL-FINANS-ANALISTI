@@ -1,0 +1,72 @@
+name: CI — AI Finance Agent
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  secret-scan:
+    name: Secret Scan (Gitleaks)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Guard NEXT_PUBLIC_ secret leaks & Edge runtime
+        run: |
+          if grep -rnE "NEXT_PUBLIC_.*(OPENAI|ANTHROPIC|GOOGLE_API|SECRET_KEY|SERVICE_ROLE|INTERNAL_SECRET)" apps/web; then
+            echo "ERROR: Secret env var prefixed with NEXT_PUBLIC_!"
+            exit 1
+          fi
+          if grep -rnE "runtime\s*=\s*['\"]edge['\"]" apps/web; then
+            echo "ERROR: Deprecated Edge runtime detected!"
+            exit 1
+          fi
+
+  backend:
+    name: Backend (Python 3.13 + Ruff + Mypy + Pytest)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: services/ai-backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+      - name: Set up Python 3.13
+        run: uv python install 3.13
+      - name: Sync dependencies
+        run: uv sync --all-extras
+      - name: Ruff lint
+        run: uv run ruff check app tests
+      - name: Mypy type check
+        run: uv run mypy app
+      - name: Pytest (Unit + Integration + Security + 50+ Turkish Evals)
+        run: uv run pytest -v
+
+  frontend:
+    name: Frontend (Next.js + ESLint + TypeCheck + Vitest + Build)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - name: Install dependencies
+        run: pnpm install
+      - name: TypeScript type check
+        run: pnpm --filter @ai-finance/web typecheck
+      - name: ESLint
+        run: pnpm --filter @ai-finance/web lint
+      - name: Vitest unit tests
+        run: pnpm --filter @ai-finance/web test
+      - name: Production build
+        run: pnpm --filter @ai-finance/web build

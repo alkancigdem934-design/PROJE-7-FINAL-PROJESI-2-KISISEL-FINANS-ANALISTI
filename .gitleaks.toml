@@ -1,0 +1,31 @@
+title = "AI Finance Agent — Gitleaks Secret Scanning Config"
+
+[extend]
+useDefault = true
+
+[[rules]]
+id = "supabase-secret-key"
+description = "Supabase Secret Key"
+regex = '''sb_secret_[A-Za-z0-9_\-]{20,}'''
+
+[[rules]]
+id = "openai-api-key"
+description = "OpenAI API Key"
+regex = '''sk-(proj-)?[A-Za-z0-9_\-]{20,}'''
+
+[[rules]]
+id = "google-api-key"
+description = "Google API Key"
+regex = '''AIza[0-9A-Za-z_\-]{35}'''
+
+[[rules]]
+id = "anthropic-api-key"
+description = "Anthropic API Key"
+regex = '''sk-ant-[A-Za-z0-9_\-]{20,}'''
+
+[allowlist]
+paths = [
+  '''\.env\.example$''',
+  '''tests/.*''',
+  '''docs/.*'''
+]
