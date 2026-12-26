@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 from decimal import Decimal
 from functools import lru_cache
 from pathlib import Path
@@ -55,9 +56,16 @@ class Settings(BaseSettings):
 
     # 4. Optional Supabase Free Tier configuration
     next_public_supabase_url: str = ""
+    supabase_url_env: str = Field(default="", validation_alias="SUPABASE_URL")
     next_public_supabase_publishable_key: str = ""
+    supabase_publishable_key_env: str = Field(
+        default="", validation_alias="SUPABASE_PUBLISHABLE_KEY"
+    )
+    next_public_supabase_anon_key: str = ""
+    supabase_anon_key: str = ""
     supabase_secret_key: str = ""
     supabase_db_url: str = ""
+    supabase_reports_bucket: str = "financial-reports"
 
     # 5. LLM provider configuration (default: 100% free local_free)
     default_llm_provider: Literal["local_free", "ollama", "gemini", "openai", "anthropic"] = (
@@ -117,11 +125,17 @@ class Settings(BaseSettings):
     rate_limit_default_per_minute: int = Field(default=120, ge=1)
 
     @property
+    def is_vercel_runtime(self) -> bool:
+        return os.getenv("VERCEL") == "1"
+
+    @property
     def resolved_data_dir(self) -> Path:
         if self.local_data_dir.strip():
             return Path(self.local_data_dir).expanduser().resolve()
         if self.sqlite_db_path.strip():
             return Path(self.sqlite_db_path).expanduser().resolve().parent
+        if self.is_vercel_runtime:
+            return Path("/tmp/ai-finance-data")  # noqa: S108
         return (BACKEND_ROOT / "data").resolve()
 
     @property
@@ -157,7 +171,17 @@ class Settings(BaseSettings):
 
     @property
     def supabase_url(self) -> str:
-        return self.next_public_supabase_url.strip().rstrip("/")
+        raw = self.next_public_supabase_url.strip() or self.supabase_url_env.strip()
+        return raw.rstrip("/")
+
+    @property
+    def supabase_publishable_key(self) -> str:
+        return (
+            self.next_public_supabase_publishable_key.strip()
+            or self.supabase_publishable_key_env.strip()
+            or self.next_public_supabase_anon_key.strip()
+            or self.supabase_anon_key.strip()
+        )
 
 
 @lru_cache(maxsize=1)

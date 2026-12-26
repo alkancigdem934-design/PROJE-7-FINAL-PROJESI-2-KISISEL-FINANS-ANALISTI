@@ -14,6 +14,7 @@ from app.core.errors import NotFoundError
 from app.finance.currency import normalize_currency
 from app.finance.metrics import compute_finance_metrics
 from app.repositories.sqlite_store import SQLiteStore
+from app.repositories.supabase_store import SupabaseStore
 from app.schemas.api import ReportCreateRequest, ReportRecordResponse
 from app.security.csv_safe import sanitize_filename
 from app.security.jwt import TokenClaims
@@ -104,18 +105,29 @@ def download_report(
     report_id: str,
     claims: TokenClaims = Depends(get_current_claims),
     settings: Settings = Depends(get_settings),
-    store: SQLiteStore = Depends(get_store),
-) -> FileResponse:
+    store: SQLiteStore | SupabaseStore = Depends(get_store),
+) -> Response:
     record = store.get_report(str(claims.user_id), report_id)
     if record is None:
         raise NotFoundError("Rapor bulunamadı.")
 
-    file_path = Path(str(record["storage_path"])).resolve()
+    safe_name = sanitize_filename(f"finans_raporu_{report_id[:8]}.pdf")
+    raw_storage_path = str(record["storage_path"])
+    if isinstance(store, SupabaseStore) and raw_storage_path.startswith("supabase://"):
+        pdf_bytes = store.download_report_pdf(raw_storage_path)
+        if pdf_bytes is None:
+            raise NotFoundError("Rapor dosyası bulunamadı.")
+        return Response(
+            content=pdf_bytes,
+            media_type="application/pdf",
+            headers={"Content-Disposition": f'attachment; filename="{safe_name}"'},
+        )
+
+    file_path = Path(raw_storage_path).resolve()
     base_dir = settings.reports_dir.resolve()
     if not file_path.is_relative_to(base_dir) or not file_path.is_file():
         raise NotFoundError("Rapor dosyası bulunamadı.")
 
-    safe_name = sanitize_filename(f"finans_raporu_{report_id[:8]}.pdf")
     return FileResponse(
         path=file_path,
         media_type="application/pdf",
@@ -128,13 +140,16 @@ def delete_report(
     report_id: str,
     claims: TokenClaims = Depends(get_current_claims),
     settings: Settings = Depends(get_settings),
-    store: SQLiteStore = Depends(get_store),
+    store: SQLiteStore | SupabaseStore = Depends(get_store),
 ) -> Response:
     storage_path = store.delete_report(str(claims.user_id), report_id)
     if storage_path is None:
         raise NotFoundError("Rapor bulunamadı.")
 
-    file_path = Path(storage_path).resolve()
-    if file_path.is_relative_to(settings.reports_dir.resolve()) and file_path.is_file():
-        file_path.unlink(missing_ok=True)
+    if isinstance(store, SupabaseStore) and storage_path.startswith("supabase://"):
+        store.delete_report_pdf(storage_path)
+    else:
+        file_path = Path(storage_path).resolve()
+        if file_path.is_relative_to(settings.reports_dir.resolve()) and file_path.is_file():
+            file_path.unlink(missing_ok=True)
     return Response(status_code=status.HTTP_204_NO_CONTENT)

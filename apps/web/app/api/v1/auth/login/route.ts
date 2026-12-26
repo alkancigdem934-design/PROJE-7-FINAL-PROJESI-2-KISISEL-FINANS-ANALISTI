@@ -6,6 +6,10 @@ import {
   setSessionCookie,
   verifySameOrigin,
 } from "@/lib/backend";
+import {
+  createSupabaseServerClient,
+  isSupabaseServerConfigured,
+} from "@/lib/supabase/server";
 
 export const runtime = "nodejs";
 
@@ -19,18 +23,66 @@ interface BackendAuthPayload {
   detail?: string;
 }
 
+interface LoginBody {
+  email?: unknown;
+  password?: unknown;
+}
+
 export async function POST(request: NextRequest) {
   if (!verifySameOrigin(request)) {
     return jsonError(403, "CSRF_ORIGIN_MISMATCH", "Geçersiz istek kaynağı.");
   }
 
-  let body: unknown;
+  let body: LoginBody;
   try {
-    body = await request.json();
+    body = (await request.json()) as LoginBody;
   } catch {
     return jsonError(400, "INVALID_JSON", "Geçersiz JSON gövdesi.");
   }
 
+  if (isSupabaseServerConfigured()) {
+    const email = typeof body?.email === "string" ? body.email.trim().toLowerCase() : "";
+    const password = typeof body?.password === "string" ? body.password : "";
+    if (!email || !password) {
+      return jsonError(400, "INVALID_CREDENTIALS", "E-posta ve şifre gereklidir.");
+    }
+
+    const supabase = await createSupabaseServerClient();
+    if (!supabase) {
+      return jsonError(503, "SUPABASE_UNAVAILABLE", "Kimlik doğrulama servisi yapılandırılmamış.");
+    }
+
+    const { data, error } = await supabase.auth.signInWithPassword({ email, password });
+    if (error || !data.user || !data.session) {
+      return jsonError(401, "AUTH_FAILED", "E-posta veya şifre hatalı.");
+    }
+
+    const meta = (data.user.user_metadata ?? {}) as Record<string, unknown>;
+    const displayName =
+      (typeof meta.display_name === "string" && meta.display_name.trim()) ||
+      (typeof meta.full_name === "string" && meta.full_name.trim()) ||
+      "Kullanıcı";
+
+    return NextResponse.json(
+      {
+        user: {
+          id: data.user.id,
+          email: data.user.email ?? null,
+          display_name: displayName,
+          preferred_currency: "TRY",
+          locale: "tr-TR",
+          monthly_income_target_minor: null,
+          onboarding_completed: false,
+          created_at: data.user.created_at,
+          updated_at: data.user.updated_at ?? data.user.created_at,
+        },
+        message: "Giriş başarılı.",
+      },
+      { status: 200 },
+    );
+  }
+
+  // Zero-cost local SQLite + HS256 JWT fallback mode
   const backendUrl = `${getBackendBaseUrl()}/api/v1/auth/login`;
   let backendResponse: Response;
   try {

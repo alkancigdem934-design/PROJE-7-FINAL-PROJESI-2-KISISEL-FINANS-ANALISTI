@@ -7,6 +7,7 @@ from fastapi import Depends, Header, Request
 from app.core.config import Settings, get_settings
 from app.core.errors import AuthenticationError, AuthorizationError, RateLimitError
 from app.repositories.sqlite_store import SQLiteStore, get_sqlite_store
+from app.repositories.supabase_store import SupabaseStore
 from app.security.jwt import TokenClaims, verify_access_token, verify_internal_secret
 from app.security.rate_limit import InMemorySlidingWindowRateLimiter
 
@@ -17,7 +18,24 @@ def get_rate_limiter() -> InMemorySlidingWindowRateLimiter:
     return _rate_limiter
 
 
-def get_store(settings: Settings = Depends(get_settings)) -> SQLiteStore:
+def _extract_bearer_token(authorization: str | None) -> str | None:
+    if not authorization:
+        return None
+    parts = authorization.strip().split(" ", 1)
+    if len(parts) != 2 or parts[0].lower() != "bearer":
+        return None
+    token = parts[1].strip()
+    return token or None
+
+
+def get_store(
+    authorization: str | None = Header(default=None),
+    settings: Settings = Depends(get_settings),
+) -> SQLiteStore | SupabaseStore:
+    if settings.app_storage_mode == "supabase":
+        bearer_token = _extract_bearer_token(authorization)
+        if bearer_token is not None:
+            return SupabaseStore(settings=settings, user_jwt=bearer_token)
     return get_sqlite_store(settings)
 
 
@@ -42,7 +60,7 @@ def get_current_claims(
     request: Request,
     authorization: str | None = Header(default=None),
     settings: Settings = Depends(get_settings),
-    store: SQLiteStore = Depends(get_store),
+    store: SQLiteStore | SupabaseStore = Depends(get_store),
 ) -> TokenClaims:
     """Verify Authorization: Bearer <jwt> strictly and ensure user still exists."""
     _check_internal_header(request, settings)
@@ -65,7 +83,7 @@ def get_optional_claims(
     request: Request,
     authorization: str | None = Header(default=None),
     settings: Settings = Depends(get_settings),
-    store: SQLiteStore = Depends(get_store),
+    store: SQLiteStore | SupabaseStore = Depends(get_store),
 ) -> TokenClaims | None:
     """Return verified claims if Authorization header is present, else None."""
     if not authorization:

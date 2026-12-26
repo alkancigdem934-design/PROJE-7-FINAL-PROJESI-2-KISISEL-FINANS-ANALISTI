@@ -6,6 +6,10 @@ import {
   jsonError,
   verifySameOrigin,
 } from "@/lib/backend";
+import {
+  createSupabaseServerClient,
+  isSupabaseServerConfigured,
+} from "@/lib/supabase/server";
 
 export const runtime = "nodejs";
 
@@ -47,9 +51,7 @@ async function proxyRequest(
     return jsonError(404, "NOT_FOUND", "İstenen uç nokta bulunamadı.");
   }
 
-  const targetUrl = new URL(
-    `${getBackendBaseUrl()}/api/v1/${joinedPath}`,
-  );
+  const targetUrl = new URL(`${getBackendBaseUrl()}/api/v1/${joinedPath}`);
   request.nextUrl.searchParams.forEach((value, key) => {
     targetUrl.searchParams.append(key, value);
   });
@@ -60,6 +62,27 @@ async function proxyRequest(
     extraHeaders["Content-Type"] = incomingContentType;
   }
 
+  // Forward verified Supabase session access_token when Supabase mode is active
+  const useSupabase = isSupabaseServerConfigured();
+  const supabase = useSupabase ? await createSupabaseServerClient() : null;
+  if (supabase) {
+    try {
+      const {
+        data: { user },
+      } = await supabase.auth.getUser();
+      if (user) {
+        const {
+          data: { session },
+        } = await supabase.auth.getSession();
+        if (session?.access_token) {
+          extraHeaders["Authorization"] = `Bearer ${session.access_token}`;
+        }
+      }
+    } catch {
+      // Unauthenticated request or transient error; FastAPI enforces auth strictly
+    }
+  }
+
   let body: ArrayBuffer | undefined;
   if (method !== "GET" && method !== "HEAD") {
     const rawBody = await request.arrayBuffer();
@@ -68,11 +91,17 @@ async function proxyRequest(
     }
   }
 
+  const forwardHeaders = buildBackendHeaders(request, extraHeaders);
+  if (useSupabase && !extraHeaders["Authorization"]) {
+    // In Supabase mode never forward stale local afa_session cookie as Bearer
+    forwardHeaders.delete("Authorization");
+  }
+
   let backendResponse: Response;
   try {
     backendResponse = await fetch(targetUrl.toString(), {
       method,
-      headers: buildBackendHeaders(request, extraHeaders),
+      headers: forwardHeaders,
       body,
       cache: "no-store",
     });
@@ -85,8 +114,7 @@ async function proxyRequest(
   }
 
   if (backendResponse.status === 204) {
-    const response = new NextResponse(null, { status: 204 });
-    return response;
+    return new NextResponse(null, { status: 204 });
   }
 
   const respContentType = backendResponse.headers.get("content-type") ?? "";
@@ -125,14 +153,18 @@ async function proxyRequest(
             "Sunucu yanıtı okunamadı.",
           );
 
-    // Clear session if account deletion succeeded or token rejected with 401
-    if (
-      backendResponse.status === 401 ||
-      (method === "DELETE" && joinedPath === "privacy/account" && backendResponse.ok) ||
-      (method === "DELETE" && joinedPath === "settings/account" && backendResponse.ok) ||
-      (method === "DELETE" && joinedPath === "me" && backendResponse.ok)
-    ) {
+    const isAccountDeleted =
+      method === "DELETE" &&
+      backendResponse.ok &&
+      (joinedPath === "privacy/account" ||
+        joinedPath === "settings/account" ||
+        joinedPath === "me");
+
+    if (backendResponse.status === 401 || isAccountDeleted) {
       clearSessionCookie(response, request);
+      if (supabase && isAccountDeleted) {
+        await supabase.auth.signOut().catch(() => undefined);
+      }
     }
     return response;
   }

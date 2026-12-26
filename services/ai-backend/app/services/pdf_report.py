@@ -15,6 +15,7 @@ from app.core.config import Settings
 from app.core.errors import ValidationAppError
 from app.finance.money import format_money_tr
 from app.repositories.sqlite_store import SQLiteStore
+from app.repositories.supabase_store import SupabaseStore
 
 _DISCLAIMER_TR = (
     "Önemli Bilgilendirme: Bu rapor yalnızca eğitim ve kişisel finans farkındalığı amaçlı "
@@ -92,7 +93,7 @@ def _format_pct(ratio: str | None) -> str:
 
 def generate_financial_pdf_report(
     *,
-    store: SQLiteStore,
+    store: SQLiteStore | SupabaseStore,
     settings: Settings,
     user_id: str,
     title_tr: str,
@@ -372,12 +373,17 @@ def generate_financial_pdf_report(
 
     pdf_bytes = bytes(pdf.output())
     report_id = str(uuid4())
-    user_dir = settings.reports_dir / user_id
-    user_dir.mkdir(parents=True, exist_ok=True)
-    storage_path = (user_dir / f"{report_id}.pdf").resolve()
-    if not storage_path.is_relative_to(settings.reports_dir.resolve()):
-        raise ValidationAppError("Geçersiz rapor yolu.", code="INVALID_PATH")
-    storage_path.write_bytes(pdf_bytes)
+    storage_path_str: str
+    if isinstance(store, SupabaseStore):
+        storage_path_str = store.upload_report_pdf(user_id, report_id, pdf_bytes)
+    else:
+        user_dir = settings.reports_dir / user_id
+        user_dir.mkdir(parents=True, exist_ok=True)
+        storage_path = (user_dir / f"{report_id}.pdf").resolve()
+        if not storage_path.is_relative_to(settings.reports_dir.resolve()):
+            raise ValidationAppError("Geçersiz rapor yolu.", code="INVALID_PATH")
+        storage_path.write_bytes(pdf_bytes)
+        storage_path_str = str(storage_path)
 
     sha256_hash = hashlib.sha256(pdf_bytes).hexdigest()
     record = store.create_report(
@@ -389,7 +395,7 @@ def generate_financial_pdf_report(
             "period_start": period_start,
             "period_end": period_end,
             "currency": currency,
-            "storage_path": str(storage_path),
+            "storage_path": storage_path_str,
             "file_size_bytes": len(pdf_bytes),
             "sha256_hash": sha256_hash,
             "status": "ready",
