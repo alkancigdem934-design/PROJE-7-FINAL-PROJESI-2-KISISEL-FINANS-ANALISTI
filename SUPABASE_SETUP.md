@@ -184,3 +184,17 @@ Aşağıdaki değerler **yalnızca yer tutucudur (placeholder)**; gerçek anahta
 - **`Desteklenmeyen JWT imzalama algoritması (yalnızca ES256/RS256)`**: Supabase projenizde hâlâ legacy HS256 JWT aktifse asimetrik JWT Signing Keys (ES256/RS256) yapılandırın.
 - **`23503 foreign key violation` (`analysis_results` / `financial_reports` / `ai_analysis_history`)**: `job_id` başka bir kullanıcıya aittir veya mevcut değildir; bileşik FK `(job_id, user_id)` çapraz kiracı bağı engellemiştir.
 - **Bağlantı havuzu (Pooler)**: Serverless ortamlardan (Vercel vb.) doğrudan `5432` yerine Supabase **Transaction Pooler (`6543`)** URL'sini `?sslmode=require` ile kullanın.
+
+
+---
+
+## Canlı Supabase Proje Bilgisi (Bağlandı & Doğrulandı — 27 Aralık 2026)
+
+- **Proje Adı:** `ai-finance-agent`
+- **Project Ref:** `xdadeshxyeqkjjbpgapn`
+- **Plan:** Free Tier (`tier_free` — 0 USD)
+- **Bölge:** `eu-central-1` (Frankfurt — Vercel `fra1` ile aynı metro)
+- **API URL:** `https://xdadeshxyeqkjjbpgapn.supabase.co`
+- **Uygulanan Migration'lar:** `initial_schema` (14 tablo + `FORCE RLS` + 2 bucket) ve `integration_tables_and_storage` (6 ek tablo + `FORCE RLS` + 2 bucket) + 15 sistem Türkçe kategorisi seed edildi.
+- **Canlı RLS & Güvenlik Denetimi:** 20/20 tabloda `ENABLE + FORCE RLS`, 4/4 private Storage bucket, Alice/Bob çapraz erişim reddi, `anon` erişim reddi ve Supabase Security Advisor **0 uyarı (`lints: []`)** ile doğrulandı.
+- **Not (Auth Redirect URL):** Supabase Dashboard → Authentication → URL Configuration ekranında **Site URL** = `https://ai-finance-agent-web-eight.vercel.app`, **Redirect URLs** = `https://ai-finance-agent-web-eight.vercel.app/auth/callback` değerlerini tanımlı tutun.

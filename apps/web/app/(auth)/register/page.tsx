@@ -60,7 +60,11 @@ export default function RegisterPage() {
     setServerError(null);
     setSuccessMsg(null);
     try {
-      const res = await apiFetch<{ user: unknown; message?: string }>(
+      const res = await apiFetch<{
+        user: unknown;
+        message?: string;
+        requires_email_confirmation?: boolean;
+      }>(
         "/api/v1/auth/register",
         {
           method: "POST",
@@ -73,8 +77,10 @@ export default function RegisterPage() {
         },
       );
       setSuccessMsg(res.message || "Hesabınız oluşturuldu, panele yönlendiriliyorsunuz...");
-      router.push("/dashboard");
-      router.refresh();
+      if (!res.requires_email_confirmation) {
+        router.push("/dashboard");
+        router.refresh();
+      }
     } catch (err) {
       setServerError(getErrorMessage(err));
     }
